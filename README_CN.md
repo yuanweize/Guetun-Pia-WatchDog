@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/github/license/yuanweize/gluetun-pia-watchdog?style=for-the-badge&color=blue" alt="License">
   <img src="https://img.shields.io/badge/Docker-GHCR-blue?style=for-the-badge&logo=docker" alt="Docker">
   <img src="https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-brightgreen?style=for-the-badge" alt="Architecture">
-  <img src="https://img.shields.io/badge/Release-v1.0.5-orange?style=for-the-badge" alt="Version">
+  <img src="https://img.shields.io/badge/Release-v1.0.6-orange?style=for-the-badge" alt="Version">
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 1. **自动注册**：通过 PIA 官方 REST API 自动生成并注册 WireGuard 密钥对
 2. **智能选路**：自动测速并选择延迟最低且支持端口转发（PF）的 PIA 服务器
-3. **无缝更新**：原子化更新 `.env` 文件并自动调用 Docker API 重启 Gluetun
+3. **无缝更新**：原子化更新 `.env` 文件，并通过 Docker API 重建 Gluetun 以加载新密钥
 4. **自愈断线看门狗**：定时检测 VPN 连通性，断线自动触发全套重连续期流程
 5. **端口全自动注入**：监控 `/tmp/gluetun/forwarded_port` 并自动写入 qBittorrent
 
@@ -53,7 +53,7 @@
 | 🌍 **智能低延迟选路** | 自动 Ping 测速，从全球 100+ 服务器中选择最快节点，或锁定指定地区 |
 | 🔍 **服务器浏览器** | 内置 CLI 交互式工具，支持按端口转发（PF）、地区关键字、延迟过滤 |
 | 📝 **安全更新 `.env`** | 精确更新 WireGuard 配置，完美兼容 Docker bind-mount 文件挂载 |
-| 🔄 **Docker Socket 联动** | 连接宿主机 Docker Socket (`:ro`)，续期完成后自动重启 Gluetun |
+| 🔄 **Docker Socket 联动** | 连接宿主机 Docker Socket (`:ro`)，续期后按原配置重建 Gluetun，使新密钥生效 |
 | 🏥 **连通性看门狗** | 每 2 分钟执行一次健康检查，连续 3 次失败自动触发自愈续期 |
 | ⏰ **预防性定期续期** | 即使网络正常，每 7 天也会自动预防性刷一次密钥，防止静默过期 |
 | 🔌 **qBittorrent 端口注入** | 使用 `inotifywait` 毫秒级监听端口文件变化并 API 注入 qBittorrent |
@@ -207,7 +207,7 @@ docker run --rm ghcr.io/yuanweize/gluetun-pia-watchdog help
 
 ## 📜 运行日志示例
 
-以下是 `gluetun-pia-watchdog` 启动、自动向 PIA 注册 WireGuard 密钥、重启 Gluetun 并将端口注入 qBittorrent 的真实控制台日志：
+以下是 `gluetun-pia-watchdog` 启动、自动向 PIA 注册 WireGuard 密钥、重建 Gluetun 并将端口注入 qBittorrent 的真实控制台日志：
 
 ```text
    ______   __                  __                ____  _____  ___       _       ______     __       __                    __
@@ -215,7 +215,7 @@ docker run --rm ghcr.io/yuanweize/gluetun-pia-watchdog help
  / / __   / /  / / / / / _ \  / __/ / / / / __ \/ /_/ // /   / /| |     | | /| / / /_/ /  / __/ ___/ __ \/ __ \/ __ \/ __  / 
 / /_/ /  / /__/ /_/ / /  __/ / /_  / /_/ / / / / ____// /   / ___ |     | |/ |/ / ____/  / /_/ /__/ / / / /_/ / /_/ / /_/ /  
 \____/  /____/\__,_/  \___/  \__/  \__,_/_/ /_/_/   /___/  /_/  |_|     |__/|__/_/       \__/\___/_/ /_/\____/\____/\__,_/   
-                                                                                                                   v1.0.5
+                                                                                                                   v1.0.6
 [2026-07-30 18:36:12] [INFO]  ════════════════════════════════════════════════════════════════════════════
 [2026-07-30 18:36:12] [INFO]    GLUETUN_CONTAINER    = gluetun
 [2026-07-30 18:36:12] [INFO]    HEALTH_CHECK_INTERVAL= 120s
@@ -270,7 +270,7 @@ docker compose run --rm gluetun-pia-watchdog list-servers --pf --ids
 
 | 变量名 | 默认值 | 说明 |
 |:---|:---|:---|
-| `GLUETUN_CONTAINER` | `gluetun` | 需要监控和重启的 Gluetun 容器名称 |
+| `GLUETUN_CONTAINER` | `gluetun` | 需要监控和重建的 Gluetun 容器名称 |
 | `GLUETUN_ENV_FILE` | `/config/.env` | 容器内挂载的 `.env` 路径 |
 | `QBITTORRENT_SERVER` | `gluetun` | qBittorrent 访问地址 |
 | `QBITTORRENT_PORT` | `8080` | qBittorrent WebUI 端口 |
@@ -304,7 +304,7 @@ docker compose run --rm gluetun-pia-watchdog list-servers --pf --ids
 │  │              │               │                                    ││
 │  │  ┌───────────▼────────────┐  │    ┌────────────────────────────┐  ││
 │  │  │  更新 .env 文件        │  │    │      qBittorrent           │  ││
-│  │  │  Docker API 重启 Gluetun ┼──┼───▶│                            │  ││
+│  │  │  Docker API 重建 Gluetun ┼──┼───▶│                            │  ││
 │  │  └────────────────────────┘  │    │  ┌──────────────────────┐  │  ││
 │  │                              │    │  │  监听端口 ◀──────────┼──┼──┘│
 │  │  ┌────────────────────────┐  │    │  └──────────────────────┘  │   │

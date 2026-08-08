@@ -9,7 +9,7 @@
 #   3. Generates a fresh WireGuard keypair.
 #   4. Registers the public key with PIA's WireGuard API.
 #   5. Writes the resulting config to GLUETUN_ENV_FILE (default: /config/.env).
-#   6. Restarts the gluetun container via Docker socket.
+#   6. Recreates the gluetun container via Docker socket so it loads the new values.
 # ============================================================================
 set -euo pipefail
 
@@ -25,7 +25,7 @@ die()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] [FATAL] $*" >&2; exit 1; }
 : "${MAX_LATENCY:=0.1}"               # seconds; servers slower than this are skipped
 : "${PIA_PF:=true}"                   # enable port-forwarding filter
 : "${GLUETUN_ENV_FILE:=/config/.env}" # where to write the .env
-: "${GLUETUN_CONTAINER:=gluetun}"     # container name to restart
+: "${GLUETUN_CONTAINER:=gluetun}"     # container name to recreate
 : "${CA_CERT:=/app/manual-connections/ca.rsa.4096.crt}"
 : "${DIP_TOKEN:=}"                    # dedicated IP token (usually empty)
 
@@ -167,21 +167,84 @@ update_env_var "WIREGUARD_ADDRESSES"       "${peer_ip}/32" "$GLUETUN_ENV_FILE"
 
 log "✅ .env updated (other variables preserved)."
 
-# ── Step 6: Restart Gluetun container ───────────────────────────────────────
+# ── Step 6: Recreate Gluetun container ──────────────────────────────────────
 if [[ -S /var/run/docker.sock ]]; then
-  log "Restarting container '$GLUETUN_CONTAINER' …"
-  # Use the Docker Engine API directly via the socket
-  restart_status=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 \
-    --unix-socket /var/run/docker.sock \
-    -X POST "http://localhost/containers/${GLUETUN_CONTAINER}/restart?t=5")
-  if [[ "$restart_status" == "204" ]]; then
-    log "✅ Container '$GLUETUN_CONTAINER' restarted successfully."
-  else
-    warn "Container restart returned HTTP $restart_status (expected 204)."
+  log "Recreating container '$GLUETUN_CONTAINER' with the renewed WireGuard values …"
+
+  docker_api() {
+    curl -sS --max-time 30 --unix-socket /var/run/docker.sock "$@"
+  }
+
+  inspect_json=$(docker_api "http://localhost/containers/${GLUETUN_CONTAINER}/json") ||
+    die "Could not inspect container '$GLUETUN_CONTAINER'."
+  old_id=$(echo "$inspect_json" | jq -r '.Id // empty')
+  [[ -z "$old_id" ]] && die "Container '$GLUETUN_CONTAINER' was not found."
+
+  # Docker has no `recreate` endpoint. Build a create request from the current
+  # container, retaining mounts, capabilities, networks, labels and restart policy.
+  original_create=$(echo "$inspect_json" | jq '{
+    Config: .Config,
+    HostConfig: .HostConfig,
+    NetworkingConfig: {EndpointsConfig: (.NetworkSettings.Networks | with_entries(
+      .value |= {IPAMConfig, Links, Aliases, MacAddress, DriverOpts}
+    ))}
+  }')
+  renewed_create=$(echo "$original_create" | jq \
+    --arg server_name "$WG_HOSTNAME" \
+    --arg endpoint_ip "$WG_SERVER_IP" \
+    --arg endpoint_port "$server_port" \
+    --arg public_key "$server_key" \
+    --arg private_key "$privKey" \
+    --arg addresses "${peer_ip}/32" '
+      def setenv($key; $value):
+        .Config.Env = ([.Config.Env[]? | select(startswith($key + "=") | not)] + [$key + "=" + $value]);
+      setenv("SERVER_NAMES"; $server_name) |
+      setenv("WIREGUARD_ENDPOINT_IP"; $endpoint_ip) |
+      setenv("WIREGUARD_ENDPOINT_PORT"; $endpoint_port) |
+      setenv("WIREGUARD_PUBLIC_KEY"; $public_key) |
+      setenv("WIREGUARD_PRIVATE_KEY"; $private_key) |
+      setenv("WIREGUARD_ADDRESSES"; $addresses)
+    ')
+
+  stop_status=$(docker_api -o /dev/null -w "%{http_code}" -X POST \
+    "http://localhost/containers/${old_id}/stop?t=10")
+  [[ "$stop_status" == "204" || "$stop_status" == "304" ]] ||
+    die "Could not stop '$GLUETUN_CONTAINER' (HTTP $stop_status)."
+
+  remove_status=$(docker_api -o /dev/null -w "%{http_code}" -X DELETE \
+    "http://localhost/containers/${old_id}")
+  [[ "$remove_status" == "204" ]] || die "Could not remove old container (HTTP $remove_status)."
+
+  create_response=$(docker_api -w $'\n%{http_code}' -H 'Content-Type: application/json' \
+    -X POST --data-binary "$renewed_create" \
+    "http://localhost/containers/create?name=${GLUETUN_CONTAINER}")
+  create_status=${create_response##*$'\n'}
+  create_body=${create_response%$'\n'*}
+
+  if [[ "$create_status" != "201" ]]; then
+    warn "Renewed container creation failed (HTTP $create_status): $(echo "$create_body" | jq -r '.message // .')"
+    warn "Attempting to restore the previous container configuration …"
+    rollback_response=$(docker_api -w $'\n%{http_code}' -H 'Content-Type: application/json' \
+      -X POST --data-binary "$original_create" \
+      "http://localhost/containers/create?name=${GLUETUN_CONTAINER}")
+    rollback_status=${rollback_response##*$'\n'}
+    [[ "$rollback_status" == "201" ]] || die "Rollback failed (HTTP $rollback_status); manual recovery is required."
+    rollback_body=${rollback_response%$'\n'*}
+    rollback_id=$(echo "$rollback_body" | jq -r '.Id // empty')
+    docker_api -o /dev/null -X POST "http://localhost/containers/${rollback_id}/start" || true
+    die "Renewed container creation failed; the previous container was restored."
   fi
+
+  new_id=$(echo "$create_body" | jq -r '.Id // empty')
+  [[ -z "$new_id" ]] && die "Docker created a container but returned no container ID."
+  start_status=$(docker_api -o /dev/null -w "%{http_code}" -X POST \
+    "http://localhost/containers/${new_id}/start")
+  [[ "$start_status" == "204" || "$start_status" == "304" ]] ||
+    die "Container was recreated but failed to start (HTTP $start_status)."
+  log "✅ Container '$GLUETUN_CONTAINER' recreated and started successfully."
 else
-  warn "Docker socket not available at /var/run/docker.sock — skipping restart."
-  warn "You may need to manually run: docker restart $GLUETUN_CONTAINER"
+  warn "Docker socket not available at /var/run/docker.sock — skipping recreation."
+  warn "Recreate '$GLUETUN_CONTAINER' manually so it loads the renewed .env values."
 fi
 
 log "🎉 PIA WireGuard renewal complete."

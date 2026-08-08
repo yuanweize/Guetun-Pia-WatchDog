@@ -151,7 +151,7 @@ cat <<'LOGO'
  / / __   / /  / / / / / _ \  / __/ / / / / __ \/ /_/ // /   / /| |     | | /| / / /_/ /  / __/ ___/ __ \/ __ \/ __ \/ __  / 
 / /_/ /  / /__/ /_/ / /  __/ / /_  / /_/ / / / / ____// /   / ___ |     | |/ |/ / ____/  / /_/ /__/ / / / /_/ / /_/ / /_/ /  
 \____/  /____/\__,_/  \___/  \__/  \__,_/_/ /_/_/   /___/  /_/  |_|     |__/|__/_/       \__/\___/_/ /_/\____/\____/\__,_/   
-                                                                                                                   v1.0.2
+                                                                                                                   v1.0.6
 LOGO
 log "════════════════════════════════════════════════════════════════════════════"
 log "  GLUETUN_CONTAINER    = $GLUETUN_CONTAINER"
@@ -191,7 +191,7 @@ while true; do
     if run_renewal; then
       fail_count=0
       last_renew=$(date +%s)
-      log "Waiting 30s for Gluetun to restart …"
+      log "Waiting 30s for Gluetun to come back after recreation …"
       sleep 30
       continue
     else
@@ -214,7 +214,7 @@ while true; do
       if run_renewal; then
         fail_count=0
         last_renew=$(date +%s)
-        log "Waiting 30s for Gluetun to restart …"
+        log "Waiting 30s for Gluetun to come back after recreation …"
         sleep 30
       else
         warn "Renewal failed — will retry next cycle."

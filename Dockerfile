@@ -27,15 +27,10 @@ RUN chmod +x /app/*.sh
 RUN mkdir -p /config
 
 # Default environment variables
-# ── PIA Credentials (MUST be set by user) ──
-ENV PIA_USER=""
-ENV PIA_PASS=""
-
 # ── PIA Server Selection ──
 ENV PREFERRED_REGION="none"
 ENV MAX_LATENCY="0.1"
 ENV PIA_PF="true"
-ENV DIP_TOKEN=""
 
 # ── Gluetun Integration ──
 ENV GLUETUN_CONTAINER="gluetun"
