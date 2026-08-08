@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/github/license/yuanweize/gluetun-pia-watchdog?style=for-the-badge&color=blue" alt="License">
   <img src="https://img.shields.io/badge/Docker-GHCR-blue?style=for-the-badge&logo=docker" alt="Docker">
   <img src="https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-brightgreen?style=for-the-badge" alt="Architecture">
-  <img src="https://img.shields.io/badge/Release-v1.0.6-orange?style=for-the-badge" alt="Version">
+  <img src="https://img.shields.io/badge/Release-v1.0.7-orange?style=for-the-badge" alt="Version">
   <a href="README_CN.md"><img src="https://img.shields.io/badge/文档-简体中文-red?style=for-the-badge" alt="中文文档"></a>
 </p>
 
@@ -214,7 +214,7 @@ docker run --rm ghcr.io/yuanweize/gluetun-pia-watchdog help
  / / __   / /  / / / / / _ \  / __/ / / / / __ \/ /_/ // /   / /| |     | | /| / / /_/ /  / __/ ___/ __ \/ __ \/ __ \/ __  / 
 / /_/ /  / /__/ /_/ / /  __/ / /_  / /_/ / / / / ____// /   / ___ |     | |/ |/ / ____/  / /_/ /__/ / / / /_/ / /_/ / /_/ /  
 \____/  /____/\__,_/  \___/  \__/  \__,_/_/ /_/_/   /___/  /_/  |_|     |__/|__/_/       \__/\___/_/ /_/\____/\____/\__,_/   
-                                                                                                                   v1.0.6
+                                                                                                                   v1.0.7
 [2026-07-30 18:36:12] [INFO]  ════════════════════════════════════════════════════════════════════════════
 [2026-07-30 18:36:12] [INFO]    GLUETUN_CONTAINER    = gluetun
 [2026-07-30 18:36:12] [INFO]    HEALTH_CHECK_INTERVAL= 120s
