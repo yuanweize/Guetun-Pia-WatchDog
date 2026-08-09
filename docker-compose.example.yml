@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
 
   gluetun-pia-watchdog:
-    image: ghcr.io/yuanweize/gluetun-pia-watchdog:latest
+    image: ghcr.io/yuanweize/guetun-pia-watchdog:latest
     container_name: gluetun-pia-watchdog
     restart: unless-stopped
     environment:

@@ -10,9 +10,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  # Keep the package name stable even though the repository name historically
-  # omitted the "l" in Gluetun.
-  IMAGE_NAME: ${{ github.repository_owner }}/gluetun-pia-watchdog
+  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   build-and-push:
