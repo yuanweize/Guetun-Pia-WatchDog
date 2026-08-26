@@ -6,15 +6,25 @@ suffix="${RANDOM}${RANDOM}"
 target="watchdog-test-gluetun-${suffix}"
 running_dep="watchdog-test-running-${suffix}"
 stopped_dep="watchdog-test-stopped-${suffix}"
+seed_container="watchdog-test-seed-${suffix}"
+dependent_image="watchdog-test-dependent:${suffix}"
 bind_root=""
 
 cleanup() {
-  docker rm -f "$running_dep" "$stopped_dep" "$target" >/dev/null 2>&1 || true
+  docker rm -f "$running_dep" "$stopped_dep" "$target" "$seed_container" >/dev/null 2>&1 || true
+  docker image rm -f "$dependent_image" >/dev/null 2>&1 || true
   if [[ -n "$bind_root" && -d "$bind_root" ]]; then
     rm -rf "$bind_root"
   fi
 }
 trap cleanup EXIT
+
+# Model images such as LinuxServer qBittorrent that declare EXPOSE metadata.
+# Docker accepts them with container network mode initially, but replaying the
+# inspect response requires removing the populated ExposedPorts field.
+docker create --name "$seed_container" alpine:3.22 true >/dev/null
+docker commit --change 'EXPOSE 8080' "$seed_container" "$dependent_image" >/dev/null
+docker rm "$seed_container" >/dev/null
 
 run_recreate() {
   local renew_values=(
@@ -47,13 +57,13 @@ docker run -d --name "$target" \
   --restart unless-stopped \
   -e SERVER_NAMES=old \
   -e WIREGUARD_ENDPOINT_IP=192.0.2.1 \
-  alpine:3.22 sleep infinity >/dev/null
+  "$dependent_image" sleep infinity >/dev/null
 
 docker run -d --name "$running_dep" \
   --network "container:${target}" \
   --label watchdog.test=running \
   --restart unless-stopped \
-  alpine:3.22 sleep infinity >/dev/null
+  "$dependent_image" sleep infinity >/dev/null
 
 docker create --name "$stopped_dep" \
   --network "container:${target}" \
@@ -79,6 +89,7 @@ new_stopped_id=$(docker inspect -f '{{.Id}}' "$stopped_dep")
 [[ "$(docker inspect -f '{{.State.Running}}' "$stopped_dep")" == "false" ]]
 [[ "$(docker inspect -f '{{index .Config.Labels "watchdog.test"}}' "$running_dep")" == "running" ]]
 [[ "$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$running_dep")" == "unless-stopped" ]]
+[[ "$(docker inspect -f '{{json .Config.ExposedPorts}}' "$running_dep")" == '{"8080/tcp":{}}' ]]
 
 target_env=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$target")
 grep -qx 'SERVER_NAMES=renewed.example' <<< "$target_env"

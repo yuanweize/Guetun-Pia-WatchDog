@@ -95,7 +95,15 @@ dependent_payload() {
   jq --arg network_mode "container:${target_id}" '
     .Hostname = "" |
     .Domainname = "" |
+    .MacAddress = "" |
+    del(.ExposedPorts) |
     .HostConfig.NetworkMode = $network_mode |
+    .HostConfig.PortBindings = null |
+    .HostConfig.PublishAllPorts = false |
+    .HostConfig.Dns = [] |
+    .HostConfig.DnsOptions = [] |
+    .HostConfig.DnsSearch = [] |
+    .HostConfig.ExtraHosts = [] |
     .NetworkingConfig = {EndpointsConfig: {}}
   ' "$source_file"
 }
