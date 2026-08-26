@@ -9,7 +9,7 @@
 #   3. Generates a fresh WireGuard keypair.
 #   4. Registers the public key with PIA's WireGuard API.
 #   5. Writes the resulting config to GLUETUN_ENV_FILE (default: /config/.env).
-#   6. Recreates the gluetun container via Docker socket so it loads the new values.
+#   6. Recreates Gluetun and containers sharing its network namespace.
 # ============================================================================
 set -euo pipefail
 
@@ -167,81 +167,16 @@ update_env_var "WIREGUARD_ADDRESSES"       "${peer_ip}/32" "$GLUETUN_ENV_FILE"
 
 log "✅ .env updated (other variables preserved)."
 
-# ── Step 6: Recreate Gluetun container ──────────────────────────────────────
+# ── Step 6: Recreate Gluetun and shared-network containers ──────────────────
 if [[ -S /var/run/docker.sock ]]; then
-  log "Recreating container '$GLUETUN_CONTAINER' with the renewed WireGuard values …"
-
-  docker_api() {
-    curl -sS --max-time 30 --unix-socket /var/run/docker.sock "$@"
-  }
-
-  inspect_json=$(docker_api "http://localhost/containers/${GLUETUN_CONTAINER}/json") ||
-    die "Could not inspect container '$GLUETUN_CONTAINER'."
-  old_id=$(echo "$inspect_json" | jq -r '.Id // empty')
-  [[ -z "$old_id" ]] && die "Container '$GLUETUN_CONTAINER' was not found."
-
-  # Docker has no `recreate` endpoint. Build a create request from the current
-  # container, retaining mounts, capabilities, networks, labels and restart policy.
-  original_create=$(echo "$inspect_json" | jq '{
-    Config: .Config,
-    HostConfig: .HostConfig,
-    NetworkingConfig: {EndpointsConfig: (.NetworkSettings.Networks | with_entries(
-      .value |= {IPAMConfig, Links, Aliases, MacAddress, DriverOpts}
-    ))}
-  }')
-  renewed_create=$(echo "$original_create" | jq \
-    --arg server_name "$WG_HOSTNAME" \
-    --arg endpoint_ip "$WG_SERVER_IP" \
-    --arg endpoint_port "$server_port" \
-    --arg public_key "$server_key" \
-    --arg private_key "$privKey" \
-    --arg addresses "${peer_ip}/32" '
-      def setenv($key; $value):
-        .Config.Env = ([.Config.Env[]? | select(startswith($key + "=") | not)] + [$key + "=" + $value]);
-      setenv("SERVER_NAMES"; $server_name) |
-      setenv("WIREGUARD_ENDPOINT_IP"; $endpoint_ip) |
-      setenv("WIREGUARD_ENDPOINT_PORT"; $endpoint_port) |
-      setenv("WIREGUARD_PUBLIC_KEY"; $public_key) |
-      setenv("WIREGUARD_PRIVATE_KEY"; $private_key) |
-      setenv("WIREGUARD_ADDRESSES"; $addresses)
-    ')
-
-  stop_status=$(docker_api -o /dev/null -w "%{http_code}" -X POST \
-    "http://localhost/containers/${old_id}/stop?t=10")
-  [[ "$stop_status" == "204" || "$stop_status" == "304" ]] ||
-    die "Could not stop '$GLUETUN_CONTAINER' (HTTP $stop_status)."
-
-  remove_status=$(docker_api -o /dev/null -w "%{http_code}" -X DELETE \
-    "http://localhost/containers/${old_id}")
-  [[ "$remove_status" == "204" ]] || die "Could not remove old container (HTTP $remove_status)."
-
-  create_response=$(docker_api -w $'\n%{http_code}' -H 'Content-Type: application/json' \
-    -X POST --data-binary "$renewed_create" \
-    "http://localhost/containers/create?name=${GLUETUN_CONTAINER}")
-  create_status=${create_response##*$'\n'}
-  create_body=${create_response%$'\n'*}
-
-  if [[ "$create_status" != "201" ]]; then
-    warn "Renewed container creation failed (HTTP $create_status): $(echo "$create_body" | jq -r '.message // .')"
-    warn "Attempting to restore the previous container configuration …"
-    rollback_response=$(docker_api -w $'\n%{http_code}' -H 'Content-Type: application/json' \
-      -X POST --data-binary "$original_create" \
-      "http://localhost/containers/create?name=${GLUETUN_CONTAINER}")
-    rollback_status=${rollback_response##*$'\n'}
-    [[ "$rollback_status" == "201" ]] || die "Rollback failed (HTTP $rollback_status); manual recovery is required."
-    rollback_body=${rollback_response%$'\n'*}
-    rollback_id=$(echo "$rollback_body" | jq -r '.Id // empty')
-    docker_api -o /dev/null -X POST "http://localhost/containers/${rollback_id}/start" || true
-    die "Renewed container creation failed; the previous container was restored."
-  fi
-
-  new_id=$(echo "$create_body" | jq -r '.Id // empty')
-  [[ -z "$new_id" ]] && die "Docker created a container but returned no container ID."
-  start_status=$(docker_api -o /dev/null -w "%{http_code}" -X POST \
-    "http://localhost/containers/${new_id}/start")
-  [[ "$start_status" == "204" || "$start_status" == "304" ]] ||
-    die "Container was recreated but failed to start (HTTP $start_status)."
-  log "✅ Container '$GLUETUN_CONTAINER' recreated and started successfully."
+  GLUETUN_CONTAINER="$GLUETUN_CONTAINER" \
+  WG_HOSTNAME="$WG_HOSTNAME" \
+  WG_SERVER_IP="$WG_SERVER_IP" \
+  WG_SERVER_PORT="$server_port" \
+  WG_SERVER_KEY="$server_key" \
+  WG_PRIVATE_KEY="$privKey" \
+  WG_PEER_ADDRESS="${peer_ip}/32" \
+    bash "$(dirname "$0")/recreate_gluetun.sh"
 else
   warn "Docker socket not available at /var/run/docker.sock — skipping recreation."
   warn "Recreate '$GLUETUN_CONTAINER' manually so it loads the renewed .env values."

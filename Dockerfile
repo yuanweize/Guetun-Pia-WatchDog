@@ -17,6 +17,7 @@ COPY manual-connections/ca.rsa.4096.crt /app/manual-connections/ca.rsa.4096.crt
 
 # Copy scripts
 COPY pia_renew.sh /app/pia_renew.sh
+COPY recreate_gluetun.sh /app/recreate_gluetun.sh
 COPY start.sh /app/start.sh
 COPY list_servers.sh /app/list_servers.sh
 COPY entrypoint.sh /app/entrypoint.sh

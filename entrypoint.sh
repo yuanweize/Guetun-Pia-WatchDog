@@ -22,14 +22,14 @@ case "${1:-watchdog}" in
  / / __   / /  / / / / / _ \  / __/ / / / / __ \/ /_/ // /   / /| |     | | /| / / /_/ /  / __/ ___/ __ \/ __ \/ __ \/ __  / 
 / /_/ /  / /__/ /_/ / /  __/ / /_  / /_/ / / / / ____// /   / ___ |     | |/ |/ / ____/  / /_/ /__/ / / / /_/ / /_/ / /_/ /  
 \____/  /____/\__,_/  \___/  \__/  \__,_/_/ /_/_/   /___/  /_/  |_|     |__/|__/_/       \__/\___/_/ /_/\____/\____/\__,_/   
-                                                                                                                   v1.0.8
+                                                                                                                   v1.0.9
 
 🛡️  Gluetun PIA Watchdog — All-in-one PIA WireGuard Manager for Gluetun
 
 COMMANDS:
   watchdog                 Start the main watchdog daemon (default)
   list-servers [OPTIONS]   Browse, filter, and latency-test PIA servers
-  renew                    Run a one-shot PIA WireGuard key renewal & recreate Gluetun
+  renew                    Renew PIA WireGuard and recreate Gluetun's network stack
   help, --help, -h         Display this interactive help menu
 
 SERVER BROWSER OPTIONS (for list-servers):

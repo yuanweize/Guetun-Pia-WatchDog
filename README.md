@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/github/license/yuanweize/gluetun-pia-watchdog?style=for-the-badge&color=blue" alt="License">
   <img src="https://img.shields.io/badge/Docker-GHCR-blue?style=for-the-badge&logo=docker" alt="Docker">
   <img src="https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-brightgreen?style=for-the-badge" alt="Architecture">
-  <img src="https://img.shields.io/badge/Release-v1.0.8-orange?style=for-the-badge" alt="Version">
+  <img src="https://img.shields.io/badge/Release-v1.0.9-orange?style=for-the-badge" alt="Version">
   <a href="README_CN.md"><img src="https://img.shields.io/badge/文档-简体中文-red?style=for-the-badge" alt="中文文档"></a>
 </p>
 
@@ -42,7 +42,7 @@
 
 ```
 Watchdog detects failure → Authenticates with PIA API → Measures server latency
-→ Registers fresh WireGuard keys → Updates .env → Recreates Gluetun
+→ Registers fresh WireGuard keys → Updates .env → Recreates Gluetun + shared-network containers
 → Injects port into qBittorrent → 🎉 Fully Automated & Hands-Free
 ```
 
@@ -56,7 +56,7 @@ Watchdog detects failure → Authenticates with PIA API → Measures server late
 | 🌍 **Smart Server Selection** | Ping-tests 100+ servers to find the fastest port-forwarding node |
 | 🔍 **Interactive Server Browser** | Built-in CLI tool to search & filter servers by region, latency, or port-forwarding |
 | 📝 **Atomic `.env` Updates** | Surgically updates WireGuard parameters without modifying user credentials |
-| 🔄 **Docker Socket Automation** | Recreates Gluetun through the Docker socket (`:ro`) so renewed keys take effect |
+| 🔄 **Transactional Docker Recreation** | Recreates Gluetun and every container sharing its network namespace, with rollback on failure |
 | 🏥 **Self-Healing Watchdog** | Checks VPN health every 2 minutes; auto-renews after 3 consecutive failures |
 | ⏰ **Proactive Weekly Renewal** | Forces key refresh every 7 days to prevent silent key expiry |
 | 🔌 **qBittorrent Port Injection** | Uses `inotifywait` to catch port changes instantly and push to qBittorrent API |
@@ -214,7 +214,7 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
  / / __   / /  / / / / / _ \  / __/ / / / / __ \/ /_/ // /   / /| |     | | /| / / /_/ /  / __/ ___/ __ \/ __ \/ __ \/ __  / 
 / /_/ /  / /__/ /_/ / /  __/ / /_  / /_/ / / / / ____// /   / ___ |     | |/ |/ / ____/  / /_/ /__/ / / / /_/ / /_/ / /_/ /  
 \____/  /____/\__,_/  \___/  \__/  \__,_/_/ /_/_/   /___/  /_/  |_|     |__/|__/_/       \__/\___/_/ /_/\____/\____/\__,_/   
-                                                                                                                   v1.0.8
+                                                                                                                   v1.0.9
 [2026-07-30 18:36:12] [INFO]  ════════════════════════════════════════════════════════════════════════════
 [2026-07-30 18:36:12] [INFO]    GLUETUN_CONTAINER    = gluetun
 [2026-07-30 18:36:12] [INFO]    HEALTH_CHECK_INTERVAL= 120s
@@ -281,7 +281,7 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 │  │              │               │                                    ││
 │  │  ┌───────────▼────────────┐  │    ┌────────────────────────────┐  ││
 │  │  │  Update .env           │  │    │      qBittorrent           │  ││
-│  │  │  Recreate Gluetun ─────┼──┼───▶│                            │  ││
+│  │  │  Recreate VPN stack ───┼──┼───▶│ Gluetun + shared namespace│  ││
 │  │  └────────────────────────┘  │    │  ┌──────────────────────┐  │  ││
 │  │                              │    │  │  Listen Port ◀──────┼──┼──┘│
 │  │  ┌────────────────────────┐  │    │  └──────────────────────┘  │   │
