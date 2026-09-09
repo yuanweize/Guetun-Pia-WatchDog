@@ -1,4 +1,4 @@
-# 🛡️ Gluetun PIA Watchdog
+# Gluetun PIA Watchdog
 
 <p align="center">
   <img src="https://img.shields.io/github/license/yuanweize/gluetun-pia-watchdog?style=for-the-badge&color=blue" alt="License">
@@ -31,10 +31,10 @@
 
 [Gluetun](https://github.com/qdm12/gluetun) is the gold standard for routing Docker containers through a VPN. But when used with **Private Internet Access (PIA)** in `custom` WireGuard mode, server IP and key rotations cause:
 
-- ❌ `i/o timeout` error loops in Gluetun logs
-- ❌ Manual script runs via [manual-connections](https://github.com/pia-foss/manual-connections)
-- ❌ Copy-pasting WireGuard credentials into `docker-compose.yml` or `.env`
-- ❌ Constant manual intervention every few days/weeks
+- `i/o timeout` error loops in Gluetun logs
+- Manual script runs via [manual-connections](https://github.com/pia-foss/manual-connections)
+- Copy-pasting WireGuard credentials into `docker-compose.yml` or `.env`
+- Constant manual intervention every few days/weeks
 
 ## The Solution
 
@@ -48,24 +48,24 @@ Watchdog detects failure → Authenticates with PIA API → Measures server late
 
 ---
 
-## ✨ Key Features
+## Key Features
 
 | Feature | Description |
 |:---|:---|
-| 🔑 **Auto Key Registration** | Calls PIA's REST API `addKey` to register WireGuard keys automatically |
-| 🌍 **Smart Server Selection** | Ping-tests 100+ servers to find the fastest port-forwarding node |
-| 🔍 **Interactive Server Browser** | Built-in CLI tool to search & filter servers by region, latency, or port-forwarding |
-| 📝 **Atomic `.env` Updates** | Surgically updates WireGuard parameters without modifying user credentials |
-| 🔄 **Transactional Docker Recreation** | Recreates Gluetun and every container sharing its network namespace, with rollback on failure |
-| 🏥 **Self-Healing Watchdog** | Checks VPN health every 2 minutes; auto-renews after 3 consecutive failures |
-| ⏰ **Proactive Weekly Renewal** | Forces key refresh every 7 days to prevent silent key expiry |
-| 🔌 **qBittorrent Port Injection** | Uses `inotifywait` to catch port changes instantly and push to qBittorrent API |
-| 🪶 **Ultra-Lightweight** | ~15 MB Alpine image — zero heavy dependencies |
-| 🏗️ **Multi-Arch Support** | Pre-built for `linux/amd64` and `linux/arm64` |
+| **Auto Key Registration** | Calls PIA's REST API `addKey` to register WireGuard keys automatically |
+| **Smart Server Selection** | Ping-tests 100+ servers to find the fastest port-forwarding node |
+| **Interactive Server Browser** | Built-in CLI tool to search & filter servers by region, latency, or port-forwarding |
+| **Atomic `.env` Updates** | Surgically updates WireGuard parameters without modifying user credentials |
+| **Transactional Docker Recreation** | Recreates Gluetun and every container sharing its network namespace, with rollback on failure |
+| **Self-Healing Watchdog** | Checks VPN health every 2 minutes; auto-renews after 3 consecutive failures |
+| **Proactive Weekly Renewal** | Forces key refresh every 7 days to prevent silent key expiry |
+| **qBittorrent Port Injection** | Uses `inotifywait` to catch port changes instantly and push to qBittorrent API |
+| **Ultra-Lightweight** | ~15 MB Alpine image — zero heavy dependencies |
+| **Multi-Arch Support** | Pre-built for `linux/amd64` and `linux/arm64` |
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### 1. Create `.env`
 
@@ -167,7 +167,7 @@ services:
 
 ---
 
-## 🛠️ CLI Usage Guide
+## CLI Usage Guide
 
 The container image includes a rich suite of built-in subcommands:
 
@@ -206,7 +206,12 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 
 ---
 
-## 📜 Log Output Example
+## Log Output Example
+
+<div align="center">
+  <img src="assets/watchdog-log.png" width="850" alt="Gluetun PIA Watchdog Live Daemon Output">
+  <p><em>Gluetun PIA Watchdog runtime log — automated health checks, dynamic port monitoring, and zero-downtime qBittorrent port injection</em></p>
+</div>
 
 ```text
    ______   __                  __                ____  _____  ___       _       ______     __       __                    __
@@ -231,7 +236,7 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 
 ---
 
-## ⚙️ Configuration Reference
+## Configuration Reference
 
 ### `.env` User Variables
 
@@ -259,7 +264,7 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -296,7 +301,7 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 
 ---
 
-## ❤️ Acknowledgements & Credits
+## Acknowledgements & Credits
 
 Special thanks to the awesome open-source projects that made this possible:
 
@@ -307,6 +312,6 @@ Special thanks to the awesome open-source projects that made this possible:
 
 ---
 
-## 📄 License
+## License
 
 [MIT License](LICENSE) — free to use and adapt.

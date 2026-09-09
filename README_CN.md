@@ -1,4 +1,4 @@
-# 🛡️ Gluetun PIA Watchdog
+# Gluetun PIA Watchdog
 
 <p align="center">
   <img src="https://img.shields.io/github/license/yuanweize/gluetun-pia-watchdog?style=for-the-badge&color=blue" alt="License">
@@ -12,16 +12,16 @@
 </p>
 
 <p align="center">
-  <a href="#-痛点与背景">痛点与背景</a> •
-  <a href="#-核心功能">核心功能</a> •
-  <a href="#-快速开始">快速开始</a> •
-  <a href="#-命令行用法全指南">命令行指南</a> •
-  <a href="#-运行日志示例">日志示例</a> •
-  <a href="#-服务器交互式浏览器">服务器浏览器</a> •
-  <a href="#-环境变量配置详解">环境变量</a> •
-  <a href="#-工作原理架构">工作原理</a> •
-  <a href="#-致谢与特别鸣谢">致谢与鸣谢</a> •
-  <a href="#-常见问题与故障排查">常见问题</a>
+  <a href="#痛点与背景">痛点与背景</a> •
+  <a href="#核心功能">核心功能</a> •
+  <a href="#快速开始">快速开始</a> •
+  <a href="#命令行指南">命令行指南</a> •
+  <a href="#日志示例">日志示例</a> •
+  <a href="#服务器浏览器">服务器浏览器</a> •
+  <a href="#环境变量">环境变量</a> •
+  <a href="#工作原理">工作原理</a> •
+  <a href="#致谢与鸣谢">致谢与鸣谢</a> •
+  <a href="#常见问题">常见问题</a>
 </p>
 
 ---
@@ -30,10 +30,10 @@
 
 在使用 [Gluetun](https://github.com/qdm12/gluetun) 配合 PIA VPN 时，由于 PIA 定期轮换服务器 IP、域名和 WireGuard 密钥，原生 Gluetun 经常出现：
 
-- ❌ `i/o timeout` 循环报错，VPN 连接彻底中断
-- ❌ 需要手动运行 [manual-connections](https://github.com/pia-foss/manual-connections) 脚本重新注册
-- ❌ 手动复制 6 个 WireGuard 变量（`SERVER_NAMES` / `ENDPOINT_IP` 等）粘贴到 `docker-compose.yml` 或 `.env`
-- ❌ 手动重启容器，隔几天/几周就要重复一遍痛苦操作
+- `i/o timeout` 循环报错，VPN 连接彻底中断
+- 需要手动运行 [manual-connections](https://github.com/pia-foss/manual-connections) 脚本重新注册
+- 手动复制 6 个 WireGuard 变量（`SERVER_NAMES` / `ENDPOINT_IP` 等）粘贴到 `docker-compose.yml` 或 `.env`
+- 手动重启容器，隔几天/几周就要重复一遍痛苦操作
 
 **Gluetun PIA Watchdog 彻底解决这一痛点！** 作为一个轻量级 Alpine 容器（仅 ~15MB）：
 
@@ -45,24 +45,24 @@
 
 ---
 
-## ✨ 核心功能
+## 核心功能
 
 | 功能 | 说明 |
 |:---|:---|
-| 🔑 **全自动密钥注册** | 自动调用 PIA REST API 完成 `addKey` 注册，无需任何人工干预 |
-| 🌍 **智能低延迟选路** | 自动 Ping 测速，从全球 100+ 服务器中选择最快节点，或锁定指定地区 |
-| 🔍 **服务器浏览器** | 内置 CLI 交互式工具，支持按端口转发（PF）、地区关键字、延迟过滤 |
-| 📝 **安全更新 `.env`** | 精确更新 WireGuard 配置，完美兼容 Docker bind-mount 文件挂载 |
-| 🔄 **事务性容器重建** | 自动重建 Gluetun 与所有共享网络命名空间的容器，任一步失败则回滚原配置 |
-| 🏥 **连通性看门狗** | 每 2 分钟执行一次健康检查，连续 3 次失败自动触发自愈续期 |
-| ⏰ **预防性定期续期** | 即使网络正常，每 7 天也会自动预防性刷一次密钥，防止静默过期 |
-| 🔌 **qBittorrent 端口注入** | 使用 `inotifywait` 毫秒级监听端口文件变化并 API 注入 qBittorrent |
-| 🪶 **极致轻量** | ~15 MB Alpine 镜像，无 Python / Node.js 冗余依赖 |
-| 🏗️ **多架构支持** | 同时支持 `linux/amd64` 和 `linux/arm64` (如树莓派/ARM 云服务器) |
+| **全自动密钥注册** | 自动调用 PIA REST API 完成 `addKey` 注册，无需任何人工干预 |
+| **智能低延迟选路** | 自动 Ping 测速，从全球 100+ 服务器中选择最快节点，或锁定指定地区 |
+| **服务器浏览器** | 内置 CLI 交互式工具，支持按端口转发（PF）、地区关键字、延迟过滤 |
+| **安全更新 `.env`** | 精确更新 WireGuard 配置，完美兼容 Docker bind-mount 文件挂载 |
+| **事务性容器重建** | 自动重建 Gluetun 与所有共享网络命名空间的容器，任一步失败则回滚原配置 |
+| **连通性看门狗** | 每 2 分钟执行一次健康检查，连续 3 次失败自动触发自愈续期 |
+| **预防性定期续期** | 即使网络正常，每 7 天也会自动预防性刷一次密钥，防止静默过期 |
+| **qBittorrent 端口注入** | 使用 `inotifywait` 毫秒级监听端口文件变化并 API 注入 qBittorrent |
+| **极致轻量** | ~15 MB Alpine 镜像，无 Python / Node.js 冗余依赖 |
+| **多架构支持** | 同时支持 `linux/amd64` 和 `linux/arm64` (如树莓派/ARM 云服务器) |
 
 ---
 
-## 🚀 快速开始
+## 快速开始
 
 ### 1. 创建 `.env` 配置文件
 
@@ -165,7 +165,7 @@ services:
 
 ---
 
-## 🛠️ 命令行用法全指南
+## 命令行用法全指南
 
 Watchdog 镜像内置了丰富的子命令，支持后台守护、节点测速浏览、手动单次续期等操作：
 
@@ -205,7 +205,12 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 
 ---
 
-## 📜 运行日志示例
+## 运行日志示例
+
+<div align="center">
+  <img src="assets/watchdog-log.png" width="850" alt="Gluetun PIA Watchdog 实时运行控制台日志">
+  <p><em>Gluetun PIA Watchdog 运行控制台 — 自动化探活检测、端口变动动态监听与 qBittorrent 零停机端口注入</em></p>
+</div>
 
 以下是 `gluetun-pia-watchdog` 启动、自动向 PIA 注册 WireGuard 密钥、重建 Gluetun 并将端口注入 qBittorrent 的真实控制台日志：
 
@@ -232,7 +237,7 @@ docker run --rm ghcr.io/yuanweize/guetun-pia-watchdog help
 
 ---
 
-## 🔍 服务器交互式浏览器
+## 服务器交互式浏览器
 
 不确定用哪个 PIA 节点？使用内置服务器浏览器查找最快节点：
 
@@ -252,7 +257,7 @@ docker compose run --rm gluetun-pia-watchdog list-servers --pf --ids
 
 ---
 
-## ⚙️ 环境变量配置详解
+## 环境变量配置详解
 
 所有的关键配置只需要在 `.env` 中维护一份：
 
@@ -282,7 +287,7 @@ docker compose run --rm gluetun-pia-watchdog list-servers --pf --ids
 
 ---
 
-## 🏗️ 工作原理架构
+## 工作原理架构
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -319,7 +324,7 @@ docker compose run --rm gluetun-pia-watchdog list-servers --pf --ids
 
 ---
 
-## ❤️ 致谢与特别鸣谢
+## 致谢与特别鸣谢
 
 衷心感谢以下优秀的开源项目与团队，正是有了你们的奠基，本项目才得以诞生：
 
@@ -330,6 +335,6 @@ docker compose run --rm gluetun-pia-watchdog list-servers --pf --ids
 
 ---
 
-## 📄 开源协议
+## 开源协议
 
 [MIT License](LICENSE) — 欢迎自由使用、修改及二次分发。
