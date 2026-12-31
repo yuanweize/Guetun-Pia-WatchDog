@@ -53,10 +53,13 @@ update_qb_port() (
 
   log "Injecting port $port into qBittorrent at ${QBITTORRENT_SERVER}:${QBITTORRENT_PORT} …"
   if ! login_resp=$(curl -fsS -c "$cookies" --max-time 10 \
+      -w $'\n%{http_code}' \
       -H "Referer: $base_url" \
       --data-urlencode "username=${QBITTORRENT_USER}" \
       --data-urlencode "password=${QBITTORRENT_PASS}" \
-      "$base_url/api/v2/auth/login" 2>/dev/null) || [[ "$login_resp" != "Ok." ]]; then
+      "$base_url/api/v2/auth/login" 2>/dev/null) ||
+      { [[ "${login_resp##*$'\n'}" != 204 ]] &&
+        [[ "${login_resp%$'\n'*}" != "Ok." || "${login_resp##*$'\n'}" != 200 ]]; }; then
     warn "qBittorrent authentication failed; port not updated."
     return 1
   fi
