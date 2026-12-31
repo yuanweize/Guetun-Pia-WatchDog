@@ -36,36 +36,51 @@ log()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] [INFO]  $*"; }
 warn() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] [WARN]  $*" >&2; }
 
 # ── Port injection (qBittorrent) ─────────────────────────────────────────────
-COOKIES="/tmp/qb_cookies.txt"
+update_qb_port() (
+  # Subshell keeps the cleanup trap local to this attempt.
+  [[ -f "$PORT_FORWARDED" ]] || return 1
+  local port cookies login_resp base_url preferences
+  port=$(cat "$PORT_FORWARDED" 2>/dev/null | tr -d '[:space:]') || return 1
+  if [[ ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )); then
+    warn "Invalid forwarded port — skipping."
+    return 1
+  fi
 
-update_qb_port() {
-  if [[ ! -f "$PORT_FORWARDED" ]]; then
-    return 1
-  fi
-  local port
-  port=$(cat "$PORT_FORWARDED" 2>/dev/null | tr -d '[:space:]')
-  if [[ -z "$port" || "$port" == "0" ]]; then
-    warn "Port file exists but is empty or zero — skipping."
-    return 1
-  fi
+  base_url="${HTTP_S}://${QBITTORRENT_SERVER}:${QBITTORRENT_PORT}"
+  umask 077
+  cookies=$(mktemp) || return 1
+  trap 'rm -f -- "$cookies"' EXIT
 
   log "Injecting port $port into qBittorrent at ${QBITTORRENT_SERVER}:${QBITTORRENT_PORT} …"
-  rm -f "$COOKIES"
+  if ! login_resp=$(curl -fsS -c "$cookies" --max-time 10 \
+      -w $'\n%{http_code}' \
+      -H "Referer: $base_url" \
+      --data-urlencode "username=${QBITTORRENT_USER}" \
+      --data-urlencode "password=${QBITTORRENT_PASS}" \
+      "$base_url/api/v2/auth/login" 2>/dev/null) ||
+      { [[ "${login_resp##*$'\n'}" != 204 ]] &&
+        [[ "${login_resp%$'\n'*}" != "Ok." || "${login_resp##*$'\n'}" != 200 ]]; }; then
+    warn "qBittorrent authentication failed; port not updated."
+    return 1
+  fi
 
-  # Login
-  local login_resp
-  login_resp=$(curl -s -c "$COOKIES" --max-time 10 \
-    --data "username=${QBITTORRENT_USER}&password=${QBITTORRENT_PASS}" \
-    "${HTTP_S}://${QBITTORRENT_SERVER}:${QBITTORRENT_PORT}/api/v2/auth/login" 2>&1) || true
+  if ! curl -fsS -b "$cookies" --max-time 10 \
+      -H "Referer: $base_url" \
+      --data-urlencode "json={\"listen_port\":$port}" \
+      "$base_url/api/v2/app/setPreferences" >/dev/null 2>&1; then
+    warn "qBittorrent rejected the port update."
+    return 1
+  fi
 
-  # Set port
-  curl -s -b "$COOKIES" --max-time 10 \
-    --data "json={\"listen_port\": \"${port}\"}" \
-    "${HTTP_S}://${QBITTORRENT_SERVER}:${QBITTORRENT_PORT}/api/v2/app/setPreferences" > /dev/null 2>&1 || true
-
-  rm -f "$COOKIES"
+  if ! preferences=$(curl -fsS -b "$cookies" --max-time 10 \
+      -H "Referer: $base_url" \
+      "$base_url/api/v2/app/preferences" 2>/dev/null) ||
+      ! jq -e --argjson port "$port" '.listen_port == $port' <<< "$preferences" >/dev/null 2>&1; then
+    warn "qBittorrent port update could not be verified."
+    return 1
+  fi
   log "✅ qBittorrent listening port set to $port"
-}
+)
 
 # ── Health check ─────────────────────────────────────────────────────────────
 check_gluetun_health() {
