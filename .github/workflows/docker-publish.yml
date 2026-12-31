@@ -23,6 +23,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Test qBittorrent port injection
+        run: bash tests/port_injection_test.sh
+
       - name: Test shared-network recreation
         run: bash tests/recreate_shared_network_test.sh
 
